@@ -10,13 +10,15 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
 
-    //send a simple HTTP response
     let response_body = "Hello, World!";
     let response = format!(
+        // HTTP anatomy: Starline, headers, CRLF, body
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         response_body.len(),
         response_body
     );
+
+    // Read the incoming HTTP request bytes from our connection socket buffer
     let reader = BufReader::new(&mut stream);
     let mut request = String::new();
 
