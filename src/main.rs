@@ -1,14 +1,20 @@
+mod utils;
+
 use std::{
-    io::{BufRead, BufReader, Write},
-    net::{TcpListener, TcpStream},
-    time::Duration,
+    io::{Write}, net::{TcpListener, TcpStream}, time::Duration,
 };
+
+use crate::utils::http_request::HttpRequest;
 
 fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
     println!("New connection from {}", stream.peer_addr()?);
 
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+
+    // Read the incoming HTTP request bytes from our connection socket buffer
+    let http_request = HttpRequest::parse(&mut stream);
+    println!("Parsed HTTP request: {:#?}", http_request);
 
     let response_body = "Hello, World!";
     let response = format!(
@@ -18,20 +24,6 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
         response_body
     );
 
-    // Read the incoming HTTP request bytes from our connection socket buffer
-    let reader = BufReader::new(&mut stream);
-    let mut request = String::new();
-
-    for line in reader.lines() {
-        let line = line?;
-        if line.is_empty() {
-            break;
-        }
-        request.push_str(&line);
-        request.push('\n');
-    }
-
-    println!("Received request: {}", request);
     stream.write_all(response.as_bytes())?;
     stream.flush()?;
     Ok(())
