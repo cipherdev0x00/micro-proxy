@@ -21,7 +21,10 @@ impl HttpRequest {
         let mut reader = std::io::BufReader::new(stream);
         let mut line = String::new();
 
-        reader.read_line(&mut line)?;
+        let bytes_read = reader.read_line(&mut line)?;
+        if bytes_read == 0 {
+            return Err(ParseError::EmptyRequest);
+        }
 
         let start_line_vec = line.split_whitespace().collect::<Vec<&str>>();
 

@@ -142,4 +142,25 @@ mod tests {
             "unexpected response: {response:?}"
         );
     }
+
+    #[test]
+    fn empty_connection_closes_cleanly_without_response() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            handle_client(stream)
+        });
+
+        let mut client = TcpStream::connect(addr).unwrap();
+        client.shutdown(std::net::Shutdown::Write).unwrap();
+
+        let mut response = String::new();
+        client.read_to_string(&mut response).unwrap();
+
+        let result = server.join().unwrap();
+        assert_eq!(response, "");
+        assert!(result.is_ok(), "unexpected error: {result:?}");
+    }
 }
