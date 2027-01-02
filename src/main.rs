@@ -26,8 +26,11 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
             | ParseError::InvalidHeader
             | ParseError::InvalidContentLength,
         ) => HttpResponse::text(StatusCode::BadRequest, "Bad Request"),
+        Err(ParseError::InvalidMethod(_)) => {
+            HttpResponse::text(StatusCode::MethodNotAllowed, "Method Not Allowed")
+        }
         Err(ParseError::Io(e)) => return Err(e),
-        Err(_) => return Ok(()),
+        Err(ParseError::EmptyRequest) => return Ok(()),
     };
 
     stream.write_all(&response.to_bytes())?;
@@ -126,6 +129,16 @@ mod tests {
 
         assert!(
             response.starts_with("HTTP/1.1 400 Bad Request\r\n"),
+            "unexpected response: {response:?}"
+        );
+    }
+
+    #[test]
+    fn unsupported_method_returns_405_method_not_allowed() {
+        let response = send_raw_request("TRACE / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+
+        assert!(
+            response.starts_with("HTTP/1.1 405 Method Not Allowed\r\n"),
             "unexpected response: {response:?}"
         );
     }
