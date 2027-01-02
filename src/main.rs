@@ -21,7 +21,7 @@ fn handle_client(mut stream: TcpStream) -> std::io::Result<()> {
 
     let response = match http_request {
         Ok(_) => HttpResponse::text(StatusCode::Ok, "OK"),
-        Err(ParseError::InvalidStartLine) => {
+        Err(ParseError::InvalidStartLine | ParseError::InvalidHeader) => {
             HttpResponse::text(StatusCode::BadRequest, "Bad Request")
         }
         Err(ParseError::Io(e)) => return Err(e),
@@ -91,6 +91,26 @@ mod tests {
     #[test]
     fn malformed_start_line_returns_400_bad_request() {
         let response = send_raw_request("INVALID\r\nHost: localhost\r\n\r\n");
+
+        assert!(
+            response.starts_with("HTTP/1.1 400 Bad Request\r\n"),
+            "unexpected response: {response:?}"
+        );
+    }
+
+    #[test]
+    fn unsupported_http_version_returns_400_bad_request() {
+        let response = send_raw_request("GET / HTTP/2.0\r\nHost: localhost\r\n\r\n");
+
+        assert!(
+            response.starts_with("HTTP/1.1 400 Bad Request\r\n"),
+            "unexpected response: {response:?}"
+        );
+    }
+
+    #[test]
+    fn malformed_header_returns_400_bad_request() {
+        let response = send_raw_request("GET / HTTP/1.1\r\nBadHeader\r\n\r\n");
 
         assert!(
             response.starts_with("HTTP/1.1 400 Bad Request\r\n"),
